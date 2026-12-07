@@ -2,8 +2,6 @@ package web
 
 import (
 	"embed"
-	"fmt"
-	"html"
 	"html/template"
 	"io"
 	"net/http"
@@ -13,15 +11,31 @@ import (
 	"github.com/w0jtek/pkobp-bonds-net/internal/xlssource"
 )
 
-//go:embed templates/import.html
+//go:embed templates/*.html
 var templateFS embed.FS
+
+type ResultRow struct {
+	SeriesName  string
+	GrossAmount float64
+	NetAmount   float64
+	Quantity    int
+	GrossTotal  float64
+	NetTotal    float64
+}
+
+type ImportResultView struct {
+	Filename   string
+	Rows       []ResultRow
+	TotalGross float64
+	TotalNet   float64
+}
 
 type Server struct {
 	tmpl *template.Template
 }
 
 func NewServer() (*Server, error) {
-	tmpl, err := template.ParseFS(templateFS, "templates/import.html")
+	tmpl, err := template.ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
@@ -85,26 +99,41 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, "<h1>Wyniki dla pliku: %s</h1>", html.EscapeString(header.Filename))
+	resultRows := make([]ResultRow, 0, len(rows))
+	var totalGross, totalNet float64
 
-	var totalNet float64
-	for i, row := range rows {
+	for _, row := range rows {
 		details, err := calculator.Calculate(row.IssueCode, row.Quantity, row.CurrentValue)
 		if err != nil {
 			http.Error(w, "Błąd obliczeń: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		fmt.Fprintf(w, "<p>%d. Seria %s — brutto: %.2f zł, netto: %.2f zł (razem: %.2f zł)</p>",
-			i+1,
-			html.EscapeString(row.IssueCode),
-			details.GrossPerBond,
-			details.NetPerBond,
-			details.NetTotal,
-		)
-		totalNet += details.NetTotal
+
+		grossTotal := details.GrossPerBond * float64(row.Quantity)
+		netTotal := details.NetTotal
+
+		totalGross += grossTotal
+		totalNet += netTotal
+
+		resultRows = append(resultRows, ResultRow{
+			SeriesName:  row.IssueCode,
+			GrossAmount: details.GrossPerBond,
+			NetAmount:   details.NetPerBond,
+			Quantity:    row.Quantity,
+			GrossTotal:  grossTotal,
+			NetTotal:    netTotal,
+		})
 	}
 
-	fmt.Fprintf(w, "<h2>Łącznie netto: %.2f zł</h2>", totalNet)
-	fmt.Fprintf(w, `<p><a href="/">Wczytaj inny plik</a></p>`)
+	data := ImportResultView{
+		Filename:   header.Filename,
+		Rows:       resultRows,
+		TotalGross: totalGross,
+		TotalNet:   totalNet,
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.tmpl.ExecuteTemplate(w, "results.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }

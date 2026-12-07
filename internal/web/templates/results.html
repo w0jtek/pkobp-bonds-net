@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Wyniki importu</title>
+</head>
+<body>
+  <h1>Wyniki dla pliku: {{.Filename}}</h1>
+
+  <table border="1" cellpadding="6" cellspacing="0">
+    <thead>
+      <tr>
+        <th>nazwa serii</th>
+        <th>kwota brutto</th>
+        <th>kwota netto</th>
+        <th>liczba jednostek</th>
+        <th>brutto sumarycznie</th>
+        <th>netto sumarycznie</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Rows}}
+      <tr>
+        <td>{{.SeriesName}}</td>
+        <td>{{printf "%.2f zł" .GrossAmount}}</td>
+        <td>{{printf "%.2f zł" .NetAmount}}</td>
+        <td>{{.Quantity}}</td>
+        <td>{{printf "%.2f zł" .GrossTotal}}</td>
+        <td>{{printf "%.2f zł" .NetTotal}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4"><strong>Razem</strong></td>
+        <td><strong>{{printf "%.2f zł" .TotalGross}}</strong></td>
+        <td><strong>{{printf "%.2f zł" .TotalNet}}</strong></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <p><a href="/">Wczytaj inny plik</a></p>
+</body>
+</html>
