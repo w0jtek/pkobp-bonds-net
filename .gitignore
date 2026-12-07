@@ -1,4 +1,5 @@
 *.exe
+cli
 *.exe filter
 *.dll
 *.so
