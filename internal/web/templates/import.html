@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Import</title>
+</head>
+<body>
+  <h1>Importuj dane</h1>
+  <p>Wskaż i prześlij plik eksportu zawierający rejestr twoich obligacji.</p>
+  <form action="/import" method="post" enctype="multipart/form-data">
+    <input type="file" name="plik" required>
+    <button type="submit">Upload</button>
+  </form>
+</body>
+</html>
