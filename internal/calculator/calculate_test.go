@@ -1,27 +1,51 @@
 package calculator_test
 
 import (
-	"github.com/w0jtek/pkobp-bonds-net/internal/calculator"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/w0jtek/pkobp-bonds-net/internal/calculator"
 )
 
 func TestCalculate(t *testing.T) {
+	// 1. Zysk (10 zł/szt.) większy niż opłata (2 zł/szt.) -> stosunek 20%
 	details, err := calculator.Calculate("EDO1232", 2, 220)
 	require.NoError(t, err)
 
-	assert.Equal(t, float64(110), details.GrossPerBond)
-	assert.Equal(t, float64(106.48), details.NetPerBond)
-	assert.Equal(t, float64(2), details.MaxRedemptionFee)
+	assert.Equal(t, 2.0, details.MaxRedemptionFee)
+	assert.Equal(t, 2.0, details.ActualRedemptionFee)
+	assert.Equal(t, 110.0, details.GrossPerBond)
+	assert.Equal(t, 106.48, details.NetPerBond)
+	assert.Equal(t, 212.96, details.NetTotal)
+	assert.InDelta(t, 20.0, details.FeeToGainRatio, 1e-9)
 
+	// 2. Zysk (1 zł/szt.) mniejszy niż maksymalna opłata (3 zł/szt.) -> opłata ograniczona do 1 zł, stosunek 100%
 	details, err = calculator.Calculate("EDO1135", 2, 202)
 	require.NoError(t, err)
 
-	assert.Equal(t, float64(101), details.GrossPerBond)
-	assert.Equal(t, float64(100), details.NetPerBond)
-	assert.Equal(t, float64(3), details.MaxRedemptionFee)
+	assert.Equal(t, 3.0, details.MaxRedemptionFee)
+	assert.Equal(t, 1.0, details.ActualRedemptionFee)
+	assert.Equal(t, 101.0, details.GrossPerBond)
+	assert.Equal(t, 100.0, details.NetPerBond)
+	assert.Equal(t, 200.0, details.NetTotal)
+	assert.InDelta(t, 100.0, details.FeeToGainRatio, 1e-9)
+
+	// 3. Brak zysku ponad wartość nominalną -> FeeToGainRatio == 0 bez dzielenia przez zero
+	details, err = calculator.Calculate("EDO1232", 2, 200)
+	require.NoError(t, err)
+
+	assert.Equal(t, 2.0, details.MaxRedemptionFee)
+	assert.Equal(t, 0.0, details.ActualRedemptionFee)
+	assert.Equal(t, 100.0, details.GrossPerBond)
+	assert.Equal(t, 100.0, details.NetPerBond)
+	assert.Equal(t, 200.0, details.NetTotal)
+	assert.InDelta(t, 0.0, details.FeeToGainRatio, 1e-9)
+
+	// 4. Kwota łączna poniżej wartości nominalnej -> ErrInvalidCurrentValue
+	_, err = calculator.Calculate("EDO1232", 2, 199.99)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, calculator.ErrInvalidCurrentValue)
 }
 
 func TestGetMaxRedemptionFee(t *testing.T) {
@@ -30,7 +54,6 @@ func TestGetMaxRedemptionFee(t *testing.T) {
 		issueCode string
 		wantFee   float64
 		wantErr   bool
-		errStrMsg string
 	}{
 		// --- Przykłady poprawne: Opłata 2.00 zł (przed wrześniem 2024 r.) ---
 		{

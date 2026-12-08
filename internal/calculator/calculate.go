@@ -13,34 +13,43 @@ const BondNominalValue = float64(100)
 
 var ErrInvalidCurrentValue = errors.New("Current value is invalid.")
 
-func Calculate(issueCode string, quantity int, currentValue float64) (*ResultDetails, error) {
-	if currentValue < BondNominalValue*float64(quantity) {
+func Calculate(issueCode string, quantity int, totalGrossValue float64) (*ResultDetails, error) {
+	qty := float64(quantity)
+	nominalTotal := BondNominalValue * qty
+
+	if totalGrossValue < nominalTotal {
 		return nil, ErrInvalidCurrentValue
 	}
 
-	maxRedemptionFee, err := GetMaxRedemptionFee(issueCode)
+	maxFeePerBond, err := GetMaxRedemptionFee(issueCode)
 	if err != nil {
 		return nil, fmt.Errorf("failed to calculate a redemption fee: %w", err)
 	}
-	totalEarn := currentValue - (BondNominalValue * float64(quantity))
-	earn := totalEarn / float64(quantity)
 
-	actualRedemptionFee := maxRedemptionFee
-	if earn < maxRedemptionFee {
-		actualRedemptionFee = earn
+	grossPerBond := totalGrossValue / qty
+	grossGainTotal := totalGrossValue - nominalTotal
+	grossGainPerBond := grossGainTotal / qty
+
+	feePerBond := maxFeePerBond
+	if grossGainPerBond < maxFeePerBond {
+		feePerBond = grossGainPerBond
 	}
 
-	grossPerBond := currentValue / float64(quantity)
-
-	tax := (earn - actualRedemptionFee) * TaxRate
-	netPerBond := (grossPerBond - actualRedemptionFee - tax)
+	taxPerBond := (grossGainPerBond - feePerBond) * TaxRate
+	netPerBond := (grossPerBond - feePerBond - taxPerBond)
+	netTotal := netPerBond * qty
+	var feeToGainRatio float64
+	if grossGainPerBond > 0 {
+		feeToGainRatio = round2((feePerBond / grossGainPerBond) * 100)
+	}
 
 	return &ResultDetails{
-		MaxRedemptionFee:    round2(maxRedemptionFee),
-		ActualRedemptionFee: round2(actualRedemptionFee),
+		MaxRedemptionFee:    round2(maxFeePerBond),
+		ActualRedemptionFee: round2(feePerBond),
 		GrossPerBond:        round2(grossPerBond),
 		NetPerBond:          round2(netPerBond),
-		NetTotal:            round2(netPerBond * float64(quantity)),
+		NetTotal:            round2(netTotal),
+		FeeToGainRatio:      feeToGainRatio,
 	}, nil
 }
 
@@ -86,6 +95,7 @@ type ResultDetails struct {
 	GrossPerBond        float64
 	NetPerBond          float64
 	NetTotal            float64
+	FeeToGainRatio      float64
 }
 
 func round2(val float64) float64 {

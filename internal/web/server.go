@@ -15,12 +15,13 @@ import (
 var templateFS embed.FS
 
 type ResultRow struct {
-	SeriesName  string
-	GrossAmount float64
-	NetAmount   float64
-	Quantity    int
-	GrossTotal  float64
-	NetTotal    float64
+	SeriesName     string
+	GrossAmount    float64
+	NetAmount      float64
+	Quantity       int
+	GrossTotal     float64
+	NetTotal       float64
+	FeeToGainRatio float64
 }
 
 type ImportResultView struct {
@@ -116,12 +117,13 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		totalNet += netTotal
 
 		resultRows = append(resultRows, ResultRow{
-			SeriesName:  row.IssueCode,
-			GrossAmount: details.GrossPerBond,
-			NetAmount:   details.NetPerBond,
-			Quantity:    row.Quantity,
-			GrossTotal:  grossTotal,
-			NetTotal:    netTotal,
+			SeriesName:     row.IssueCode,
+			GrossAmount:    details.GrossPerBond,
+			NetAmount:      details.NetPerBond,
+			Quantity:       row.Quantity,
+			GrossTotal:     grossTotal,
+			NetTotal:       netTotal,
+			FeeToGainRatio: details.FeeToGainRatio,
 		})
 	}
 

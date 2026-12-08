@@ -16,6 +16,7 @@
         <th>liczba jednostek</th>
         <th>brutto sumarycznie</th>
         <th>netto sumarycznie</th>
+        <th>udział opłaty w zysku</th>
       </tr>
     </thead>
     <tbody>
@@ -27,6 +28,7 @@
         <td>{{.Quantity}}</td>
         <td>{{printf "%.2f zł" .GrossTotal}}</td>
         <td>{{printf "%.2f zł" .NetTotal}}</td>
+        <td>{{printf "%.2f" .FeeToGainRatio}}%</td>
       </tr>
       {{end}}
     </tbody>
@@ -35,6 +37,7 @@
         <td colspan="4"><strong>Razem</strong></td>
         <td><strong>{{printf "%.2f zł" .TotalGross}}</strong></td>
         <td><strong>{{printf "%.2f zł" .TotalNet}}</strong></td>
+        <td></td>
       </tr>
     </tfoot>
   </table>
