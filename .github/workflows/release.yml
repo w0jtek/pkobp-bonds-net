@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test -v ./...
+
+      - name: Build binaries and archives
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          mkdir -p dist
+
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/pkobp-bonds-net-linux-amd64 ./cmd/web
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o dist/pkobp-bonds-net-linux-arm64 ./cmd/web
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -o dist/pkobp-bonds-net-darwin-amd64 ./cmd/web
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o dist/pkobp-bonds-net-darwin-arm64 ./cmd/web
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o dist/pkobp-bonds-net-windows-amd64.exe ./cmd/web
+
+          cd dist
+          tar -czf "pkobp-bonds-net_${VERSION}_linux_amd64.tar.gz" pkobp-bonds-net-linux-amd64
+          tar -czf "pkobp-bonds-net_${VERSION}_linux_arm64.tar.gz" pkobp-bonds-net-linux-arm64
+          tar -czf "pkobp-bonds-net_${VERSION}_darwin_amd64.tar.gz" pkobp-bonds-net-darwin-amd64
+          tar -czf "pkobp-bonds-net_${VERSION}_darwin_arm64.tar.gz" pkobp-bonds-net-darwin-arm64
+          zip -q "pkobp-bonds-net_${VERSION}_windows_amd64.zip" pkobp-bonds-net-windows-amd64.exe
+          sha256sum *.tar.gz *.zip > checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
