@@ -43,13 +43,23 @@ func Calculate(issueCode string, quantity int, totalGrossValue float64) (*Result
 		feeToGainRatio = round2((feePerBond / grossGainPerBond) * 100)
 	}
 
+	grossGainAfterFeePerBond := grossGainPerBond - feePerBond
+	netGainPerBond := grossGainAfterFeePerBond - taxPerBond
+
 	return &ResultDetails{
-		MaxRedemptionFee:    round2(maxFeePerBond),
-		ActualRedemptionFee: round2(feePerBond),
-		GrossPerBond:        round2(grossPerBond),
-		NetPerBond:          round2(netPerBond),
-		NetTotal:            round2(netTotal),
-		FeeToGainRatio:      feeToGainRatio,
+		IssueCode:                issueCode,
+		GrossPerBond:             round2(grossPerBond),
+		GrossGainPerBond:         round2(grossGainPerBond),
+		MaxRedemptionFee:         round2(maxFeePerBond),
+		ActualRedemptionFee:      round2(feePerBond),
+		GrossGainAfterFeePerBond: round2(grossGainAfterFeePerBond),
+		NetGainPerBond:           round2(netGainPerBond),
+		NetPerBond:               round2(netPerBond),
+
+		NominalTotal:   round2(nominalTotal),
+		GrossTotal:     round2(totalGrossValue),
+		NetTotal:       round2(netTotal),
+		FeeToGainRatio: feeToGainRatio,
 	}, nil
 }
 
@@ -90,12 +100,19 @@ func GetMaxRedemptionFee(issueCode string) (float64, error) {
 }
 
 type ResultDetails struct {
-	MaxRedemptionFee    float64
-	ActualRedemptionFee float64
-	GrossPerBond        float64
-	NetPerBond          float64
-	NetTotal            float64
-	FeeToGainRatio      float64
+	IssueCode                string
+	GrossPerBond             float64
+	GrossGainPerBond         float64
+	MaxRedemptionFee         float64
+	ActualRedemptionFee      float64
+	GrossGainAfterFeePerBond float64
+	NetGainPerBond           float64
+	NetPerBond               float64
+
+	NominalTotal   float64
+	GrossTotal     float64
+	NetTotal       float64
+	FeeToGainRatio float64
 }
 
 func round2(val float64) float64 {

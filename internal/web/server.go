@@ -2,10 +2,12 @@ package web
 
 import (
 	"embed"
+	"fmt"
 	"html/template"
 	"io"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/w0jtek/pkobp-bonds-net/internal/calculator"
 	"github.com/w0jtek/pkobp-bonds-net/internal/xlssource"
@@ -15,20 +17,28 @@ import (
 var templateFS embed.FS
 
 type ResultRow struct {
-	SeriesName     string
-	GrossAmount    float64
-	NetAmount      float64
-	Quantity       int
+	IssueCode string
+	Quantity  int
+
+	GrossPerBond             float64
+	GrossGainPerBond         float64
+	ActualRedemptionFee      float64
+	GrossGainAfterFeePerBond float64
+	NetGainPerBond           float64
+	NetPerBond               float64
+
+	NominalTotal   float64
 	GrossTotal     float64
 	NetTotal       float64
 	FeeToGainRatio float64
 }
 
 type ImportResultView struct {
-	Filename   string
-	Rows       []ResultRow
-	TotalGross float64
-	TotalNet   float64
+	Filename     string
+	Rows         []ResultRow
+	TotalGross   float64
+	TotalNet     float64
+	TotalNominal float64
 }
 
 type Server struct {
@@ -36,7 +46,16 @@ type Server struct {
 }
 
 func NewServer() (*Server, error) {
-	tmpl, err := template.ParseFS(templateFS, "templates/*.html")
+	funcMap := template.FuncMap{
+		"pln": func(v float64) string {
+			return strings.ReplaceAll(fmt.Sprintf("%.2f zł", v), ".", ",")
+		},
+		"pct": func(v float64) string {
+			return strings.ReplaceAll(fmt.Sprintf("%.2f%%", v), ".", ",")
+		},
+	}
+
+	tmpl, err := template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +120,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resultRows := make([]ResultRow, 0, len(rows))
-	var totalGross, totalNet float64
+	var totalNominal, totalGross, totalNet float64
 
 	for _, row := range rows {
 		details, err := calculator.Calculate(row.IssueCode, row.Quantity, row.CurrentValue)
@@ -110,28 +129,32 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		grossTotal := details.GrossPerBond * float64(row.Quantity)
-		netTotal := details.NetTotal
-
-		totalGross += grossTotal
-		totalNet += netTotal
+		totalNominal += details.NominalTotal
+		totalGross += details.GrossTotal
+		totalNet += details.NetTotal
 
 		resultRows = append(resultRows, ResultRow{
-			SeriesName:     row.IssueCode,
-			GrossAmount:    details.GrossPerBond,
-			NetAmount:      details.NetPerBond,
-			Quantity:       row.Quantity,
-			GrossTotal:     grossTotal,
-			NetTotal:       netTotal,
-			FeeToGainRatio: details.FeeToGainRatio,
+			IssueCode:                row.IssueCode,
+			Quantity:                 row.Quantity,
+			GrossPerBond:             details.GrossPerBond,
+			GrossGainPerBond:         details.GrossGainPerBond,
+			ActualRedemptionFee:      details.ActualRedemptionFee,
+			GrossGainAfterFeePerBond: details.GrossGainAfterFeePerBond,
+			NetGainPerBond:           details.NetGainPerBond,
+			NetPerBond:               details.NetPerBond,
+			NominalTotal:             details.NominalTotal,
+			GrossTotal:               details.GrossTotal,
+			NetTotal:                 details.NetTotal,
+			FeeToGainRatio:           details.FeeToGainRatio,
 		})
 	}
 
 	data := ImportResultView{
-		Filename:   header.Filename,
-		Rows:       resultRows,
-		TotalGross: totalGross,
-		TotalNet:   totalNet,
+		Filename:     header.Filename,
+		Rows:         resultRows,
+		TotalNominal: totalNominal,
+		TotalGross:   totalGross,
+		TotalNet:     totalNet,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

@@ -1,47 +1,150 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pl">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <title>Wyniki importu</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 24px;
+      color: #1f2937;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      max-width: 1200px;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+    }
+
+    th {
+      text-align: center;
+      font-weight: 600;
+    }
+
+    td.num, tfoot td {
+      text-align: right;
+    }
+
+    td.code {
+      font-weight: 600;
+      text-align: left;
+    }
+
+    /* Kolory grup kolumn (od nagłówka przez wiersze aż do stopki) */
+    col.col-base {
+      background-color: #f8fafc;
+    }
+
+    col.col-unit {
+      background-color: #eff6ff; /* jasny błękit dla wartości jednostkowych */
+    }
+
+    col.col-total {
+      background-color: #f0fdf4; /* jasna mięta/zieleń dla wartości sumarycznych */
+    }
+
+    /* Nieco ciemniejsze nagłówki dopasowane do kolorów grup */
+    th.hdr-base {
+      background-color: #e2e8f0;
+    }
+
+    th.hdr-unit {
+      background-color: #dbeafe;
+    }
+
+    th.hdr-total {
+      background-color: #dcfce7;
+    }
+
+    /* Wyraźniejsza pionowa linia oddzielająca sekcje */
+    .group-divider {
+      border-left: 2px solid #64748b;
+    }
+
+    /* Podświetlenie wiersza przy najechaniu myszą */
+    tbody tr:hover {
+      filter: brightness(0.96);
+    }
+
+    /* Stopka z podsumowaniem portfela */
+    tfoot td {
+      font-weight: 700;
+      border-top: 2px solid #64748b;
+      background-color: #e2e8f0;
+    }
+
+    tfoot td.total-val {
+      background-color: #dcfce7;
+    }
+  </style>
 </head>
 <body>
   <h1>Wyniki dla pliku: {{.Filename}}</h1>
 
-  <table border="1" cellpadding="6" cellspacing="0">
+  <table>
+    <colgroup>
+      <col class="col-base" span="2">
+      <col class="col-unit" span="5">
+      <col class="col-total" span="4">
+    </colgroup>
+
     <thead>
       <tr>
-        <th>nazwa serii</th>
-        <th>kwota brutto</th>
-        <th>kwota netto</th>
-        <th>liczba jednostek</th>
-        <th>brutto sumarycznie</th>
-        <th>netto sumarycznie</th>
-        <th>udział opłaty w zysku</th>
+        <th class="hdr-base" rowspan="2">Seria</th>
+        <th class="hdr-base" rowspan="2">Szt.</th>
+        <th class="hdr-unit group-divider" colspan="5">Wartości jednostkowe (1 szt. = 100 zł nominału)</th>
+        <th class="hdr-total group-divider" colspan="4">Wartości sumaryczne</th>
+      </tr>
+      <tr>
+        <th class="hdr-unit group-divider">Wartość brutto</th>
+        <th class="hdr-unit">Zysk brutto</th>
+        <th class="hdr-unit">Opłata wykupu</th>
+        <th class="hdr-unit">Zysk po opłacie</th>
+        <th class="hdr-unit">Zysk netto</th>
+
+        <th class="hdr-total group-divider">Nominał</th>
+        <th class="hdr-total">Brutto</th>
+        <th class="hdr-total">Netto</th>
+        <th class="hdr-total">Opłata / zysk</th>
       </tr>
     </thead>
+
     <tbody>
       {{range .Rows}}
       <tr>
-        <td>{{.SeriesName}}</td>
-        <td>{{printf "%.2f zł" .GrossAmount}}</td>
-        <td>{{printf "%.2f zł" .NetAmount}}</td>
-        <td>{{.Quantity}}</td>
-        <td>{{printf "%.2f zł" .GrossTotal}}</td>
-        <td>{{printf "%.2f zł" .NetTotal}}</td>
-        <td>{{printf "%.2f" .FeeToGainRatio}}%</td>
+        <td class="code">{{.IssueCode}}</td>
+        <td class="num">{{.Quantity}}</td>
+
+        <td class="num group-divider">{{pln .GrossPerBond}}</td>
+        <td class="num">{{pln .GrossGainPerBond}}</td>
+        <td class="num">{{pln .ActualRedemptionFee}}</td>
+        <td class="num">{{pln .GrossGainAfterFeePerBond}}</td>
+        <td class="num">{{pln .NetGainPerBond}}</td>
+
+        <td class="num group-divider">{{pln .NominalTotal}}</td>
+        <td class="num">{{pln .GrossTotal}}</td>
+        <td class="num">{{pln .NetTotal}}</td>
+        <td class="num">{{pct .FeeToGainRatio}}</td>
       </tr>
       {{end}}
     </tbody>
+
     <tfoot>
       <tr>
-        <td colspan="4"><strong>Razem</strong></td>
-        <td><strong>{{printf "%.2f zł" .TotalGross}}</strong></td>
-        <td><strong>{{printf "%.2f zł" .TotalNet}}</strong></td>
-        <td></td>
+        <td colspan="7" style="text-align: right;">Suma portfela:</td>
+        <td class="total-val group-divider">{{pln .TotalNominal}}</td>
+        <td class="total-val">{{pln .TotalGross}}</td>
+        <td class="total-val">{{pln .TotalNet}}</td>
+        <td class="total-val">—</td>
       </tr>
     </tfoot>
   </table>
-
-  <p><a href="/">Wczytaj inny plik</a></p>
 </body>
 </html>
