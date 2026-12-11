@@ -2,12 +2,14 @@ package web
 
 import (
 	"embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/w0jtek/pkobp-bonds-net/internal/calculator"
@@ -42,6 +44,11 @@ type ImportResultView struct {
 	TotalGross   float64
 	TotalNet     float64
 	TotalNominal float64
+
+	RowsJSON     string
+	TargetAmount string
+	Basis        string
+	Plan         *calculator.WithdrawalPlan
 }
 
 type Server struct {
@@ -69,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleIndex)
 	mux.HandleFunc("/import", s.handleImport)
+	mux.HandleFunc("/plan", s.handlePlan)
 	return mux
 }
 
@@ -136,14 +144,75 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	data, _, err := buildPageView(header.Filename, rows)
+	if err != nil {
+		http.Error(w, "Błąd obliczeń: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.tmpl.ExecuteTemplate(w, "index.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Dozwolona tylko metoda POST", http.StatusMethodNotAllowed)
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+
+	filename := r.FormValue("filename")
+	rowsJSON := r.FormValue("rows_json")
+	rawTarget := strings.TrimSpace(r.FormValue("target"))
+	basisRaw := r.FormValue("basis")
+
+	var rows []source.BondRow
+	if err := json.Unmarshal([]byte(rowsJSON), &rows); err != nil {
+		http.Error(w, "Nieprawidłowe dane portfela: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	normalizedTarget := strings.ReplaceAll(strings.ReplaceAll(rawTarget, " ", ""), ",", ".")
+	target, err := strconv.ParseFloat(normalizedTarget, 64)
+	if err != nil || target <= 0 {
+		http.Error(w, "Podaj poprawną dodatnią kwotę docelową", http.StatusBadRequest)
+		return
+	}
+
+	basis := calculator.BasisNet
+	if basisRaw == string(calculator.BasisGross) {
+		basis = calculator.BasisGross
+	}
+
+	data, candidates, err := buildPageView(filename, rows)
+	if err != nil {
+		http.Error(w, "Błąd obliczeń: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	plan := calculator.PlanWithdrawal(candidates, target, basis)
+	data.TargetAmount = rawTarget
+	data.Basis = string(basis)
+	data.Plan = &plan
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.tmpl.ExecuteTemplate(w, "index.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func buildPageView(filename string, rows []source.BondRow) (ImportResultView, []calculator.WithdrawalCandidate, error) {
 	resultRows := make([]ResultRow, 0, len(rows))
+	candidates := make([]calculator.WithdrawalCandidate, 0, len(rows))
 	var totalNominal, totalGross, totalNet float64
 
 	for _, row := range rows {
 		details, err := calculator.Calculate(row.IssueCode, row.Quantity, row.CurrentValue)
 		if err != nil {
-			http.Error(w, "Błąd obliczeń: "+err.Error(), http.StatusInternalServerError)
-			return
+			return ImportResultView{}, nil, err
 		}
 
 		totalNominal += details.NominalTotal
@@ -164,18 +233,30 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 			NetTotal:                 details.NetTotal,
 			FeeToGainRatio:           details.FeeToGainRatio,
 		})
+
+		candidates = append(candidates, calculator.WithdrawalCandidate{
+			IssueCode:           row.IssueCode,
+			RedemptionDate:      row.RedemptionDate,
+			Quantity:            row.Quantity,
+			GrossPerBond:        details.GrossPerBond,
+			NetPerBond:          details.NetPerBond,
+			ActualRedemptionFee: details.ActualRedemptionFee,
+			FeeToGainRatio:      details.FeeToGainRatio,
+		})
 	}
 
-	data := ImportResultView{
-		Filename:     header.Filename,
+	rawJSON, err := json.Marshal(rows)
+	if err != nil {
+		return ImportResultView{}, nil, err
+	}
+
+	return ImportResultView{
+		Filename:     filename,
 		Rows:         resultRows,
 		TotalNominal: totalNominal,
 		TotalGross:   totalGross,
 		TotalNet:     totalNet,
-	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tmpl.ExecuteTemplate(w, "index.html", data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+		RowsJSON:     string(rawJSON),
+		Basis:        string(calculator.BasisNet),
+	}, candidates, nil
 }

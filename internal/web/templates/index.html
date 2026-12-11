@@ -227,6 +227,62 @@
         </tr>
       </tfoot>
     </table>
+
+
+
+    
+    <section class="import-card" style="margin-top: 24px;">
+  <h2 class="results-header">Plan wypłaty (najniższa relacja opłaty do zysku)</h2>
+  <form action="/plan" method="post">
+    <input type="hidden" name="filename" value="{{.Filename}}">
+    <input type="hidden" name="rows_json" value="{{.RowsJSON}}">
+    <input type="text" name="target" value="{{.TargetAmount}}" placeholder="np. 10000,00" required>
+    <select name="basis">
+      <option value="net" {{if ne .Basis "gross"}}selected{{end}}>Netto (na rękę)</option>
+      <option value="gross" {{if eq .Basis "gross"}}selected{{end}}>Brutto</option>
+    </select>
+    <button type="submit">Wyznacz serie do sprzedaży</button>
+  </form>
+</section>
+
+    {{if .Plan}}
+      <h3 class="results-header">Sugerowana kolejność sprzedaży</h3>
+      <table>
+        <thead>
+          <tr>
+            <th class="hdr-base">Seria</th>
+            <th class="hdr-base">Data wykupu</th>
+            <th class="hdr-unit">Do sprzedaży</th>
+            <th class="hdr-unit">Opłata / zysk</th>
+            <th class="hdr-total">Opłata łącznie</th>
+            <th class="hdr-total">Brutto</th>
+            <th class="hdr-total">Netto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Plan.Picks}}
+          <tr>
+            <td class="code">{{.IssueCode}}</td>
+            <td class="num">{{if .RedemptionDate}}{{.RedemptionDate}}{{else}}—{{end}}</td>
+            <td class="num">{{.Quantity}} / {{.Available}} szt.</td>
+            <td class="num">{{pct .FeeToGainRatio}}</td>
+            <td class="num">{{pln .FeeSubtotal}}</td>
+            <td class="num">{{pln .GrossSubtotal}}</td>
+            <td class="num">{{pln .NetSubtotal}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" style="text-align: right;">Razem do wykupu:</td>
+            <td class="total-val">{{pln .Plan.TotalFee}}</td>
+            <td class="total-val">{{pln .Plan.TotalGross}}</td>
+            <td class="total-val">{{pln .Plan.TotalNet}}</td>
+          </tr>
+        </tfoot>
+      </table>
+    {{end}}
+
   {{end}}
 </body>
 </html>
