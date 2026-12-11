@@ -1,13 +1,13 @@
 # Kalkulator obligacji skarbowych PKO BP (`pkobp-bonds-net`)
 
-Lokalna aplikacja webowa w Go do obliczania rzeczywistej wartości netto obligacji skarbowych PKO BP przy wcześniejszym wykupie — z uwzględnieniem **rzeczywistej opłaty za przedterminowy wykup** (ograniczonej do wysokości naliczonych odsetek) oraz **19% podatku Belki**.
+Lokalna aplikacja webowa w Go do obliczania rzeczywistej wartości netto obligacji skarbowych PKO BP przy wcześniejszym wykupie - z uwzględnieniem **rzeczywistej opłaty za przedterminowy wykup** (ograniczonej do wysokości naliczonych odsetek) oraz **19% podatku Belki**.
 
 > **Zakres wspieranych obligacji:** na obecnym etapie aplikacja obsługuje **wyłącznie obligacje EDO** (10-letnie emerytalne obligacje skarbowe). Wsparcie dla kolejnych typów obligacji skarbowych będzie dodawane w przyszłych wersjach.
 
 ## Funkcje
 
 - **Import danych z PKO BP:**
-  - **JSON / JS (zalecane):** bezpośrednia obsługa odpowiedzi API (`accountState.securityBalances`) przechwyconej z serwisu transakcyjnego obligacji PKO BP (wiersz podsumowania z `shortName: null` jest automatycznie pomijany).
+  - **JSON / JS (zalecane):** bezpośrednia obsługa odpowiedzi JSON (`accountState.securityBalances`) zapisanej z narzędzi deweloperskich przeglądarki podczas własnej sesji w serwisie obligacji PKO BP (wiersz podsumowania z `shortName: null` jest automatycznie pomijany).
   - **Excel (`.xls`):** obsługa dotychczasowego formatu eksportu arkusza.
 - **Szczegółowa kalkulacja dla serii EDO:**
   - wartości jednostkowe (w przeliczeniu na 1 obligację = 100 zł nominału): wartość brutto, zysk brutto, rzeczywista opłata za wykup, zysk po opłacie oraz zysk netto,
