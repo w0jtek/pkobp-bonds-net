@@ -1,13 +1,15 @@
 package xlssource
 
 import (
-	"github.com/extrame/xls"
 	"fmt"
-	"strings"
 	"strconv"
+	"strings"
+
+	"github.com/extrame/xls"
+	"github.com/w0jtek/pkobp-bonds-net/internal/source"
 )
 
-func ReadFile(filePath string) ([]Row, error) {
+func ReadFile(filePath string) ([]source.BondRow, error) {
 	xlFile, err := xls.Open(filePath, "utf-8")
 	if err != nil {
 		return nil, fmt.Errorf("failed to load file: %v", err)
@@ -18,7 +20,7 @@ func ReadFile(filePath string) ([]Row, error) {
 		return nil, fmt.Errorf("failed to get sheet 0")
 	}
 
-	var rows []Row
+	var rows []source.BondRow
 	for i := 1; i <= int(sheet.MaxRow); i++ {
 		row := sheet.Row(i)
 		if row == nil {
@@ -45,19 +47,12 @@ func ReadFile(filePath string) ([]Row, error) {
 			return nil, fmt.Errorf("failed to parse current value: %w", err)
 		}
 
-		rows = append(rows, Row{
-			LineNumber: i,
-			IssueCode: issueCode,
-			Quantity: quantity,
+		rows = append(rows, source.BondRow{
+			LineNumber:   i,
+			IssueCode:    issueCode,
+			Quantity:     quantity,
 			CurrentValue: currentValue,
 		})
 	}
 	return rows, nil
-}
-
-type Row struct {
-	LineNumber int
-	IssueCode string
-	Quantity int
-	CurrentValue float64
 }

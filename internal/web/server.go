@@ -7,9 +7,12 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/w0jtek/pkobp-bonds-net/internal/calculator"
+	"github.com/w0jtek/pkobp-bonds-net/internal/jsonsource"
+	"github.com/w0jtek/pkobp-bonds-net/internal/source"
 	"github.com/w0jtek/pkobp-bonds-net/internal/xlssource"
 )
 
@@ -75,7 +78,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tmpl.ExecuteTemplate(w, "import.html", nil); err != nil {
+	if err := s.tmpl.ExecuteTemplate(w, "index.html", nil); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -95,7 +98,15 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	tmpFile, err := os.CreateTemp("", "pkobp-*.xls")
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+	switch ext {
+	case ".json", ".js", ".xls":
+	default:
+		http.Error(w, "Nieobsługiwany format pliku (użyj .json, .js lub .xls)", http.StatusBadRequest)
+		return
+	}
+
+	tmpFile, err := os.CreateTemp("", "pkobp-*"+ext)
 	if err != nil {
 		http.Error(w, "Błąd tworzenia pliku tymczasowego", http.StatusInternalServerError)
 		return
@@ -113,9 +124,15 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := xlssource.ReadFile(tmpPath)
+	var rows []source.BondRow
+	switch ext {
+	case ".json", ".js":
+		rows, err = jsonsource.ReadFile(tmpPath)
+	case ".xls":
+		rows, err = xlssource.ReadFile(tmpPath)
+	}
 	if err != nil {
-		http.Error(w, "Błąd odczytu pliku XLS: "+err.Error(), http.StatusBadRequest)
+		http.Error(w, "Błąd odczytu pliku: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -158,7 +175,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tmpl.ExecuteTemplate(w, "results.html", data); err != nil {
+	if err := s.tmpl.ExecuteTemplate(w, "index.html", data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Kalkulator obligacji PKO BP</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 24px;
+      color: #1f2937;
+      max-width: 1200px;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 22px;
+    }
+
+    .import-card {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      max-width: 680px;
+    }
+
+    .import-card p {
+      margin: 0 0 12px 0;
+      font-size: 14px;
+    }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #1d4ed8;
+    }
+
+    details {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #475569;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    details ol {
+      margin: 8px 0 0 20px;
+      padding: 0;
+      line-height: 1.5;
+    }
+
+    .results-header {
+      margin-bottom: 12px;
+      font-size: 18px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+    }
+
+    th {
+      text-align: center;
+      font-weight: 600;
+    }
+
+    td.num, tfoot td {
+      text-align: right;
+    }
+
+    td.code {
+      font-weight: 600;
+      text-align: left;
+    }
+
+    /* Kolory grup kolumn */
+    col.col-base {
+      background-color: #f8fafc;
+    }
+
+    col.col-unit {
+      background-color: #eff6ff;
+    }
+
+    col.col-total {
+      background-color: #f0fdf4;
+    }
+
+    th.hdr-base {
+      background-color: #e2e8f0;
+    }
+
+    th.hdr-unit {
+      background-color: #dbeafe;
+    }
+
+    th.hdr-total {
+      background-color: #dcfce7;
+    }
+
+    .group-divider {
+      border-left: 2px solid #64748b;
+    }
+
+    tbody tr:hover {
+      filter: brightness(0.96);
+    }
+
+    tfoot td {
+      font-weight: 700;
+      border-top: 2px solid #64748b;
+      background-color: #e2e8f0;
+    }
+
+    tfoot td.total-val {
+      background-color: #dcfce7;
+    }
+  </style>
+</head>
+<body>
+  <h1>Kalkulator obligacji PKO BP</h1>
+
+  <div class="import-card">
+    <p>Wskaż i prześlij plik z rejestrem obligacji w formacie <strong>JSON</strong> (<code>.json</code>, <code>.js</code>) lub <strong>Excel</strong> (<code>.xls</code>).</p>
+
+    <form action="/import" method="post" enctype="multipart/form-data">
+      <input type="file" name="plik" accept=".json,.js,.xls" required>
+      <button type="submit">Wczytaj plik</button>
+    </form>
+
+    <details {{if not .Rows}}open{{end}}>
+      <summary>Jak pobrać dane JSON z serwisu PKO BP?</summary>
+      <ol>
+        <li>Zaloguj się do serwisu obligacji PKO BP i otwórz narzędzia deweloperskie przeglądarki (<code>F12</code> → zakładka <strong>Sieć / Network</strong>).</li>
+        <li>Przejdź do podglądu stanu rachunku (np. IKE lub Rejestrowego).</li>
+        <li>Znajdź odpowiedź API zawierającą obiekt <code>accountState</code> / <code>securityBalances</code>, skopiuj jej treść i zapisz jako plik <code>.json</code> (lub <code>.js</code>).</li>
+      </ol>
+    </details>
+  </div>
+
+  {{if .Rows}}
+    <h2 class="results-header">Wyniki dla pliku: {{.Filename}}</h2>
+
+    <table>
+      <colgroup>
+        <col class="col-base" span="2">
+        <col class="col-unit" span="5">
+        <col class="col-total" span="4">
+      </colgroup>
+
+      <thead>
+        <tr>
+          <th class="hdr-base" rowspan="2">Seria</th>
+          <th class="hdr-base" rowspan="2">Szt.</th>
+          <th class="hdr-unit group-divider" colspan="5">Wartości jednostkowe (1 szt. = 100 zł nominału)</th>
+          <th class="hdr-total group-divider" colspan="4">Wartości sumaryczne</th>
+        </tr>
+        <tr>
+          <th class="hdr-unit group-divider">Wartość brutto</th>
+          <th class="hdr-unit">Zysk brutto</th>
+          <th class="hdr-unit">Opłata wykupu</th>
+          <th class="hdr-unit">Zysk po opłacie</th>
+          <th class="hdr-unit">Zysk netto</th>
+
+          <th class="hdr-total group-divider">Nominał</th>
+          <th class="hdr-total">Brutto</th>
+          <th class="hdr-total">Netto</th>
+          <th class="hdr-total">Opłata / zysk</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td class="code">{{.IssueCode}}</td>
+          <td class="num">{{.Quantity}}</td>
+
+          <td class="num group-divider">{{pln .GrossPerBond}}</td>
+          <td class="num">{{pln .GrossGainPerBond}}</td>
+          <td class="num">{{pln .ActualRedemptionFee}}</td>
+          <td class="num">{{pln .GrossGainAfterFeePerBond}}</td>
+          <td class="num">{{pln .NetGainPerBond}}</td>
+
+          <td class="num group-divider">{{pln .NominalTotal}}</td>
+          <td class="num">{{pln .GrossTotal}}</td>
+          <td class="num">{{pln .NetTotal}}</td>
+          <td class="num">{{pct .FeeToGainRatio}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+
+      <tfoot>
+        <tr>
+          <td colspan="7" style="text-align: right;">Suma portfela:</td>
+          <td class="total-val group-divider">{{pln .TotalNominal}}</td>
+          <td class="total-val">{{pln .TotalGross}}</td>
+          <td class="total-val">{{pln .TotalNet}}</td>
+          <td class="total-val">—</td>
+        </tr>
+      </tfoot>
+    </table>
+  {{end}}
+</body>
+</html>
